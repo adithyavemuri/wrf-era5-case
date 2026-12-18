@@ -18,6 +18,39 @@ def test_loads_human_readable_case(tmp_path):
     assert config.namelist_options["dynamics"]["km_opt"] == 4
 
 
+def test_custom_teb_configuration(tmp_path):
+    path=write_config(tmp_path)
+    path.write_text(path.read_text()+"\n[namelist.physics]\nsf_urban_physics = 4\n")
+    config=load_config(path)
+    assert config.namelist_options["physics"]["sf_urban_physics"]==4
+
+
+@pytest.mark.parametrize("key,value",[("sf_surface_physics",1),("bl_pbl_physics",2),("sf_sfclay_physics",2)])
+def test_custom_teb_rejects_unported_couplings(tmp_path,key,value):
+    path=write_config(tmp_path)
+    path.write_text(path.read_text()+f"\n[namelist.physics]\nsf_urban_physics = 4\n{key} = {value}\n")
+    with pytest.raises(ConfigurationError,match="Single-layer TEB supports|Urban physics requires"):
+        load_config(path)
+
+
+@pytest.mark.parametrize("surface",[2,4])
+@pytest.mark.parametrize("pbl",[0,1,5])
+def test_teb_extended_surface_flux_couplings(tmp_path,surface,pbl):
+    path=write_config(tmp_path)
+    path.write_text(path.read_text()+f"\n[namelist.physics]\nsf_urban_physics=4\nsf_surface_physics={surface}\nbl_pbl_physics={pbl}\n")
+    config=load_config(path)
+    assert config.namelist_options["physics"]["sf_surface_physics"]==surface
+
+
+@pytest.mark.parametrize("pbl",[0,1,5])
+def test_non_teb_noah_mp_and_pbl_selection_remains_independent(tmp_path,pbl):
+    path=write_config(tmp_path)
+    path.write_text(path.read_text()+f"\n[namelist.physics]\nsf_urban_physics=0\nsf_surface_physics=4\nbl_pbl_physics={pbl}\n")
+    config=load_config(path)
+    assert config.namelist_options["physics"]["sf_surface_physics"]==4
+    assert config.namelist_options["physics"]["bl_pbl_physics"]==pbl
+
+
 def test_rejects_non_hour_boundary(tmp_path):
     path = write_config(tmp_path, start="2025-01-10 00:30:00")
     with pytest.raises(ConfigurationError, match="complete hours"):

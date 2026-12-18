@@ -19,6 +19,10 @@ dependencies = [
 [project.scripts]
 wrf-era5-case = "wrf_era5_case.cli:main"
 
+[project.optional-dependencies]
+corine = ["rasterio>=1.3,<2", "numpy>=1.23"]
+osm = ["rasterio>=1.3,<2", "numpy>=1.23", "shapely>=2,<3", "netCDF4>=1.6"]
+
 [tool.setuptools]
 package-dir = {"" = "src"}
 
@@ -26,7 +30,7 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-wrf_era5_case = ["templates/**/*.template", "templates/**/*.md"]
+wrf_era5_case = ["templates/**/*.template", "templates/**/*.md", "data/*.csv"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

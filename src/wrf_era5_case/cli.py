@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
-from .config import CaseConfig, ConfigurationError, load_config
+from .config import CaseConfig, load_config
 from .domain import era5_area
 from .era5 import build_requests, download_requests, requested_times, write_request_files
 from .grib_cache import available
@@ -52,6 +52,21 @@ def _parser() -> argparse.ArgumentParser:
     download = geodata_commands.add_parser("download", help="Download and extract the configured geodata package")
     download.add_argument("config", type=Path)
     download.add_argument("--force", action="store_true", help="Redownload and re-extract the configured package")
+    for mode in ("corine", "osm"):
+        cover = commands.add_parser(mode, help=f"Convert a local {mode.upper()} source; no online scraping")
+        cover_commands = cover.add_subparsers(dest="cover_command",required=True)
+        for name in (("build", "status", "table") if mode == "corine" else ("build", "status", "apply", "check-initialization")):
+            command = cover_commands.add_parser(name)
+            command.add_argument("config",type=Path)
+            if name == "table":
+                command.add_argument("base_table",type=Path,help="Existing WPS GEOGRID.TBL; the installed file is never edited")
+            if name == "apply":
+                command.add_argument("directory",type=Path,help="Run-local directory with baseline geo_em files; apply before metgrid")
+            if name == "check-initialization":
+                command.add_argument("directory",type=Path,help="Directory with real.exe wrfinput files; read-only soil sanity check")
+    urban = commands.add_parser("urban-morphology",help="Review building metrics on geogrid cells; does not enable urban physics")
+    urban.add_argument("config",type=Path)
+    urban.add_argument("directory",type=Path,help="Directory containing geo_em files; writes a separate review folder")
     return parser
 
 
@@ -84,6 +99,17 @@ def _print_plan(config: CaseConfig) -> None:
             f"ratio {domain.parent_grid_ratio}"
         )
     print(f"Geodata profile:      {config.geography_profile}")
+    print(f"Land cover:           {config.land_cover}")
+    if config.corine is not None:
+        print(f"CORINE raster:        {config.corine.raster} ({'present' if config.corine.raster.is_file() else 'MISSING'})")
+        print(f"CORINE year/encoding: {config.corine.year} / {config.corine.encoding}")
+        print("CORINE policy:        approximate MODIS crosswalk; default MODIS outside coverage; no new physics")
+    if config.osm is not None:
+        print(f"OSM polygons:         {config.osm.source} ({'present' if config.osm.source.is_file() else 'MISSING'})")
+        print(f"OSM snapshot:         {config.osm.snapshot_date} (user declaration)")
+        print("OSM policy:           tagged GeoJSON polygons; explicit proxy mapping; gaps retain MODIS; no urban physics")
+    if config.urban_morphology is not None:
+        print(f"Urban morphology:     {config.urban_morphology.source} (building review only; not WRF urban input)")
     print(f"Geodata download:     approximately {GEODATA_COMPRESSED_BYTES[config.geography_profile] / 1024**3:.2f} GiB compressed")
     print(f"Geodata directory:    {config.geography_directory}")
     print(f"ERA5 directory:       {config.era5_directory}")
@@ -115,6 +141,25 @@ def _require_geodata(config: CaseConfig) -> None:
 def _run(arguments: argparse.Namespace) -> int:
     config = load_config(arguments.config)
     command = arguments.command
+    if command == "urban-morphology":
+        from .urban import prepare
+        print(json.dumps(prepare(config,arguments.directory),indent=2))
+        return 0
+    if command in {"corine", "osm"}:
+        from .categorical import provider
+        if config.land_cover != command:
+            raise ValueError(f"Select geodata.land_cover='{command}' first")
+        converter = provider(config)
+        if arguments.cover_command == "table":
+            print(converter.write_table(config,arguments.base_table))
+        elif arguments.cover_command == "apply":
+            print(json.dumps(converter.apply(config,arguments.directory),indent=2))
+        elif arguments.cover_command == "check-initialization":
+            print(json.dumps(converter.check_initialization(config,arguments.directory),indent=2))
+        else:
+            metadata = converter.build(config) if arguments.cover_command == "build" else converter.prepared(config)
+            print(json.dumps(metadata,indent=2))
+        return 0
     if command == "check":
         return 0 if _print_checks(config) else 1
     if command == "plan":
@@ -142,6 +187,9 @@ def _run(arguments: argparse.Namespace) -> int:
         return 0
     if command == "configure":
         _require_geodata(config)
+        if config.land_cover != "default":
+            from .categorical import provider
+            provider(config).build(config)
         outputs = configure_case(config, build_requests(config), force=arguments.force)
         for label, path in outputs.items():
             print(f"{label}: {path}")
@@ -169,6 +217,6 @@ def _run(arguments: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> None:
     try:
         raise SystemExit(_run(_parser().parse_args(argv)))
-    except (ConfigurationError, RuntimeError, OSError) as exc:
+    except (ValueError, RuntimeError, OSError) as exc:
         print(f"ERROR: {exc}", file=sys.stderr)
         raise SystemExit(2) from None

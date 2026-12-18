@@ -71,6 +71,9 @@ def _case_contents(config: CaseConfig, requests: list[Era5Request]) -> tuple[dic
     csv = lambda values: ", ".join(str(value) for value in values)
     quoted = lambda values: ", ".join(f"'{value}'" for value in values)
     repeated = lambda value: [value] * len(domains)
+    resolution = "lowres" if config.geography_profile == "low" else "default"
+    if config.land_cover == "corine":
+        resolution = "corine+" + resolution
     shared = {
         "START_DATE": _wps_date(config.start),
         "END_DATE": _wps_date(config.end),
@@ -101,7 +104,7 @@ def _case_contents(config: CaseConfig, requests: list[Era5Request]) -> tuple[dic
         "DXS": csv(f"{domain.dx:g}" for domain in domains),
         "DYS": csv(f"{domain.dy:g}" for domain in domains),
         "GRID_IDS": csv(domain.domain_id for domain in domains),
-        "GEOG_DATA_RESOLUTIONS": quoted(repeated("lowres" if config.geography_profile == "low" else "default")),
+        "GEOG_DATA_RESOLUTIONS": quoted(repeated(resolution)),
     }
     days, hours, minutes, seconds = _duration_values(config)
     wrf_values = dict(shared)
@@ -145,6 +148,8 @@ def _case_contents(config: CaseConfig, requests: list[Era5Request]) -> tuple[dic
     manifest_path = destination / "case-manifest.json"
     instructions_path = destination / "WPS_STEPS.md"
     wps = _render("namelist.wps.template", shared)
+    if config.land_cover == "corine":
+        wps = wps.replace("&geogrid\n", "&geogrid\n opt_geogrid_tbl_path = './',\n", 1)
     profile_text = files("wrf_era5_case").joinpath("templates", "demonstration", "README.md").read_text()
     profile_text += _effective_namelist_markdown(config)
     instructions = f"""# WPS handoff for {config.name}
@@ -212,6 +217,25 @@ This combined-input route uses the current ECMWF table shipped with WPS. Every n
     }
     if config.source != config_copy:
         contents[config_copy] = config.source.read_text()
+    if config.land_cover != "default":
+        from .categorical import provider
+        converter = provider(config)
+        mode = config.land_cover
+        metadata = converter.prepared(config)
+        if mode == "corine":
+            fragment = destination / "GEOGRID.TBL.corine"
+            paths["corine_table_fragment"] = fragment
+            contents[fragment] = converter.table_fragment(metadata)
+            metadata["table_fragment_sha256"] = hashlib.sha256(contents[fragment].encode()).hexdigest()
+        manifest["land_cover"] = metadata
+        epoch = config.corine.year if mode == "corine" else config.osm.snapshot_date
+        manifest["profiles"]["land_cover"] = f"{mode.upper()} {epoch} mapped to existing MODIS/Noah classes"
+        manifest["limitations"].append(f"{mode.upper()} reclassification is an explicit approximate crosswalk; missing coverage uses default MODIS. Other static fields and surface-physics tables are unchanged.")
+        contents[manifest_path] = json.dumps(manifest, indent=2, sort_keys=True) + "\n"
+        if mode == "corine":
+            contents[instructions_path] += "\n## Opt-in CORINE table\n\nBefore standalone geogrid, run `wrf-era5-case corine table CASE.toml /path/to/WPS/geogrid/GEOGRID.TBL`. Run geogrid from this case directory; Forge merges this automatically in its WPS run. Never edit the installed WPS table. Inspect the documented crosswalk and missing-pixel counts.\n"
+        else:
+            contents[instructions_path] += "\n## Opt-in OSM fractional overlay\n\nRun ordinary geogrid first, then `wrf-era5-case osm apply CASE.toml /path/to/run-local/WPS` BEFORE metgrid/real. Forge does this automatically. Baseline geo_em files are preserved under osm-baseline. Inspect OSM_COVERAGE/OSM_CONFLICT and the mapping. Unmapped fractions retain MODIS; this does not enable urban physics.\n"
     return paths, contents
 
 

@@ -41,6 +41,7 @@ def geodata_status(config: CaseConfig) -> dict[str, object]:
         "geog_data_path": str(root) if root else None,
         "url": GEODATA_URLS[config.geography_profile],
         "approximate_compressed_bytes": GEODATA_COMPRESSED_BYTES[config.geography_profile],
+        "land_cover": config.land_cover,
     }
 
 
@@ -57,6 +58,9 @@ def _safe_extract(archive: Path, destination: Path) -> None:
 
 
 def download_geodata(config: CaseConfig, *, force: bool = False) -> Path:
+    if config.land_cover != "default":
+        from .categorical import provider
+        provider(config).build(config)
     existing = find_geodata_root(config.geography_directory)
     if existing and not force:
         return existing

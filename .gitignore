@@ -7,4 +7,7 @@ dist/
 *.egg-info/
 data/
 cases/
+generated/
+!src/wrf_era5_case/data/
+!src/wrf_era5_case/data/*.csv
 *.part

@@ -16,7 +16,17 @@ a new reanalysis dataset.
 - Exact daily request JSON records, including the simulation end time.
 - The complete 37-level ERA5 pressure-level set by default.
 - Official mandatory low- or high-resolution WPS geodata packages.
+- Optional local CORINE raster conversion to the existing MODIS/Noah classes;
+  see [mapping assumptions and WPS handoff](CORINE.md). Default inputs and
+  WRF physics remain unchanged; unrepresented coverage uses default MODIS.
 - Shared data caches and reuse of recognizable completed downloads.
+- Optional local OSM polygon-area overlay with baseline fractions retained in
+  unmapped/conflicting areas; [mapping and usage](OSM.md).
+  The original mask failed real-case soil acceptance. The v2 mask follows WRF's
+  combined-water threshold; a read-only all-layer Kelvin guard now precedes WRF
+  in Forge. Soil sanity does not establish weather accuracy or crosswalk validity.
+- Separate building footprint/height review on geogrid cells, with explicit
+  missing heights and opt-in prescribed floor height; no urban physics injection.
 - Human-readable `namelist.wps`, `namelist.input`, physics notes and manifest.
 - Strict TOML overrides for supported `&physics`, `&dynamics`, `&time_control`
   and `&domains` keys, with the effective configuration recorded in the case
@@ -41,6 +51,14 @@ a new reanalysis dataset.
 - Select scientifically optimal physics.
 - Prove that the generated case is scientifically valid.
 - Produce or analyse `wrfout` files.
+- Scrape/download CORINE or OSM automatically in normal case commands, read
+  raw OSM PBF/relation ways directly in `osm build`,
+  add native 44-class parameters, or generate a complete WRF urban morphology
+  adapter. OSM building review does not supply frontal-area/street/thermal data.
+  The geogrid verification examples use synthetic data, not weather validation.
+  Separate opt-in download and local PBF conversion examples exist. Actual
+  NL weather runs were also executed; they exposed invalid active-land soil
+  initialization and failed scientific acceptance. See [the record](VALIDATION.md).
 
 ## Known technical boundaries
 

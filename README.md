@@ -9,6 +9,34 @@ downloads or reuses mandatory WPS geographical data, preserves the exact CDS
 requests, and generates normal human-editable `namelist.wps` and
 `namelist.input` files.
 
+**Optional CORINE land cover:** set `geodata.land_cover="corine"` to convert a
+local categorical raster into existing WRF MODIS/Noah categories for WPS.
+Default land cover is unchanged. Read the [mapping, setup and validation guide](docs/CORINE.md)
+and [editable two-domain example](examples/netherlands-corine.toml).
+This is reclassification, not new 44-class surface physics.
+
+**Optional OSM land cover:** set `geodata.land_cover="osm"` with a saved tagged
+GeoJSON extract. A polygon-area overlay preserves baseline fractions over
+unmapped/conflicting areas. The separate optional building review reports
+footprint/height metrics without pretending to supply complete urban physics.
+See the [OSM guide](docs/OSM.md) and [editable example](examples/netherlands-osm.toml).
+No online scraping or urban-model activation is implicit.
+The custom single-layer TEB selector (`sf_urban_physics=4`) is recognized only
+with Noah or Noah-MP and YSU/MYNN/native SGS, using revised-MM5 exchange.
+It needs a separately TEB-enabled WRF-Research v2 build for the new couplings
+and `URBPARM_TEB.TBL`; this preparer does not add TEB to stock WRF or supply
+calibrated urban materials/building geometry. Forge can build that dependency
+chain automatically. The selector-4 checks describe current adapter coverage,
+not a scientific incompatibility of Noah with SMS/VKI or of OSM with MYNN.
+Ordinary non-TEB choices remain independent. Multi-TEB is not implemented.
+The experimental OSM route's original real-case test exposed invalid soil
+initialization. The v2 mask now matches WRF's combined-water classification;
+the read-only soil check rejects invalid initialization before integration.
+Old v1 results remain invalid. See the OSM guide; solver completion and soil
+sanity alone do not validate the mapping or establish improved weather accuracy.
+The guide also provides an opt-in bounded download helper and a reproducible
+land-cover-only WPS test; see the [current acceptance boundary](docs/VALIDATION.md).
+
 Version 0.2 supports **ERA5 reanalysis forcing only**. The result is a WRF
 limited-area simulation (dynamical downscaling of ERA5), not a newly generated
 reanalysis product. Forecast forcing, ERA5 ensemble products, operational

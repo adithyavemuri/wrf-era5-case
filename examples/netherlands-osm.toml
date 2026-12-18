@@ -1,0 +1,81 @@
+# OSM is OPTIONAL. Supply reviewed real polygon extracts before running.
+# No download/scraping, urban-physics activation or WRF rebuild is implicit.
+[case]
+name = "netherlands_osm"
+start = "2025-01-10 00:00:00"
+end = "2025-01-10 02:00:00"
+interval_seconds = 3600
+
+[[domain]]
+name = "d01"
+center_latitude = 52.0
+center_longitude = 5.0
+dx = 9000
+dy = 9000
+nx = 46
+ny = 46
+vertical_levels = 40
+
+[[domain]]
+name = "d02"
+parent_id = 1
+parent_grid_ratio = 3
+parent_time_step_ratio = 3
+i_parent_start = 15
+j_parent_start = 15
+nx = 49
+ny = 49
+vertical_levels = 40
+
+[era5]
+forcing_mode = "reanalysis"
+directory = "../data/ERA5"
+margin_degrees = 1.0
+
+[geodata]
+profile = "low"                         # Still supplies the baseline and other fields.
+directory = "../data/WPS_GEOG"
+land_cover = "osm"                     # Or default/corine, in a NEW prepared case.
+
+[geodata.osm]
+source = "../data/OSM/landcover.geojson" # Tagged Polygon/MultiPolygon features, lon/lat.
+directory = "../data/OSM/prepared"
+snapshot_date = "2026-12-16"            # REPLACE with the actual extract date.
+citation = "https://www.openstreetmap.org/copyright" # Add the actual extract/provider URL.
+# mapping_file = "my-reviewed-osm-modis.csv"
+
+[urban_morphology]
+enabled = false                        # Optional BUILDING REVIEW, not WRF urban input.
+source = "../data/OSM/buildings.geojson"
+snapshot_date = "2026-12-16"            # REPLACE with the actual extract date.
+citation = "https://www.openstreetmap.org/copyright" # Add the actual extract/provider URL.
+# level_height_m = 3.0                  # Only if YOU prescribe a floor-height assumption.
+
+[wrf]
+physics_profile = "demonstration"
+time_step_seconds = 54
+
+[namelist.physics]
+sf_urban_physics = 0                    # Deliberately off; land cover does not enable it.
+bl_pbl_physics = 1                      # YSU. BEP/BEM requires 1, 2 or 8, not SMS/NCAR.
+
+[build]
+mode = "reuse-or-build"
+autocompiler = "../../wrf-autocompiler/build_wrf.sh"
+build_root = "../../wrf-arw-local"
+era5_case_executable = "../.venv/bin/wrf-era5-case"
+
+[runtime]
+execution = "local"
+mpi_processes = 4
+run_id = "osm-001"
+
+[analysis]
+enabled = true
+domain = "d02"
+latitude = 52.0
+longitude = 5.0
+wrf_tools_executable = "../../WRF_tools/.venv/bin/wrf-tools"
+
+[output]
+case_directory = "../cases/netherlands_osm"

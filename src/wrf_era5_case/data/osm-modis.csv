@@ -1,0 +1,24 @@
+key,value,modis_class,priority,basis
+landuse,farmland,12,10,Cropland proxy; no irrigation information
+landuse,farmyard,12,10,Agricultural proxy; buildings are not resolved
+landuse,orchard,14,10,Cropland and woody vegetation mosaic proxy
+landuse,vineyard,14,10,Cropland and woody vegetation mosaic proxy
+landuse,meadow,10,20,Grassland proxy
+landuse,grass,10,20,Grassland proxy
+natural,grassland,10,20,Grassland proxy
+landuse,forest,5,20,Mixed forest proxy; OSM tag alone does not determine leaf type
+natural,wood,5,20,Mixed forest proxy; OSM tag alone does not determine leaf type
+natural,scrub,7,20,Open shrubland proxy
+natural,heath,7,20,Open shrubland proxy
+natural,wetland,11,20,Permanent wetland proxy; seasonality not represented
+natural,sand,16,20,Barren or sparsely vegetated proxy
+natural,bare_rock,16,20,Barren or sparsely vegetated proxy
+natural,scree,16,20,Barren or sparsely vegetated proxy
+natural,glacier,15,20,Snow and ice proxy
+landuse,residential,13,30,Urban land-use proxy; not measured impervious or building fraction
+landuse,industrial,13,30,Urban land-use proxy; not measured impervious or building fraction
+landuse,commercial,13,30,Urban land-use proxy; not measured impervious or building fraction
+landuse,retail,13,30,Urban land-use proxy; not measured impervious or building fraction
+natural,water,21,40,Inland water proxy; review coastal water polygons
+waterway,riverbank,21,40,Legacy inland-water polygon tag; not river hydrology
+landuse,reservoir,21,40,Legacy inland-water polygon tag

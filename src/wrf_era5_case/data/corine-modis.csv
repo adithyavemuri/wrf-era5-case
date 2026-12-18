@@ -1,0 +1,45 @@
+clc_code,clc_name,modis_class,basis
+111,Continuous urban fabric,13,Siewert and Kroszczynski 2020 urban grouping
+112,Discontinuous urban fabric,13,Siewert and Kroszczynski 2020 urban grouping
+121,Industrial or commercial units,13,Siewert and Kroszczynski 2020 urban grouping
+122,Road and rail networks,13,Siewert and Kroszczynski 2020 urban grouping
+123,Port areas,13,Siewert and Kroszczynski 2020 urban grouping
+124,Airports,13,Siewert and Kroszczynski 2020 urban grouping
+131,Mineral extraction sites,13,Published urban grouping; review bare-ground alternative for site
+132,Dump sites,13,Published urban grouping; review bare-ground alternative for site
+133,Construction sites,13,Published urban grouping; review bare-ground alternative for site
+141,Green urban areas,4,Published forest proxy; not proof every park is broadleaf forest
+142,Sport and leisure facilities,13,Published urban grouping; review vegetated facilities
+211,Non-irrigated arable land,12,Siewert and Kroszczynski 2020
+212,Permanently irrigated land,12,Engineering extension to existing cropland class; irrigation not represented
+213,Rice fields,12,Engineering extension to existing cropland class; flooding not represented
+221,Vineyards,14,Siewert and Kroszczynski 2020
+222,Fruit trees and berry plantations,14,Siewert and Kroszczynski 2020
+223,Olive groves,14,Engineering extension of perennial cultivation mosaic; review locally
+231,Pastures,10,Siewert and Kroszczynski 2020
+241,Annual crops associated with permanent crops,14,Engineering extension of cultivation mosaic
+242,Complex cultivation patterns,14,Siewert and Kroszczynski 2020
+243,Agriculture with natural vegetation,14,Siewert and Kroszczynski 2020
+244,Agro-forestry areas,14,Engineering extension of agriculture vegetation mosaic
+311,Broad-leaved forest,4,Published deciduous proxy; evergreen distinction unavailable in CLC
+312,Coniferous forest,1,Published evergreen proxy; deciduous distinction unavailable in CLC
+313,Mixed forest,5,Siewert and Kroszczynski 2020
+321,Natural grasslands,10,Siewert and Kroszczynski 2020
+322,Moors and heathland,7,Engineering shrub proxy; review canopy density
+323,Sclerophyllous vegetation,7,Engineering shrub proxy; review canopy density
+324,Transitional woodland-shrub,7,Siewert and Kroszczynski 2020
+331,Beaches dunes sands,16,Engineering barren proxy; dunes can include vegetation
+332,Bare rocks,16,Semantic barren correspondence
+333,Sparsely vegetated areas,16,Engineering sparse/barren proxy; review vegetation fraction
+334,Burnt areas,16,Engineering barren proxy; recovery and underlying cover unknown
+335,Glaciers and perpetual snow,15,Semantic snow and ice correspondence
+411,Inland marshes,11,Siewert and Kroszczynski 2020
+412,Peat bogs,11,Engineering wetland proxy
+421,Salt marshes,11,Engineering wetland proxy
+422,Salines,11,Engineering wetland proxy; salt-production surfaces not resolved
+423,Intertidal flats,11,Engineering wetland proxy; tidal flooding not resolved
+511,Water courses,21,Published inland-water proxy; WRF lake category does not resolve river hydrology
+512,Water bodies,21,Published inland-water proxy
+521,Coastal lagoons,17,Engineering marine-water proxy; review salinity and connectivity
+522,Estuaries,17,Engineering marine-water proxy; tides not resolved
+523,Sea and ocean,17,Semantic ocean correspondence

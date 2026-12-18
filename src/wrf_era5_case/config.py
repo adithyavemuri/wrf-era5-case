@@ -99,6 +99,34 @@ class DomainConfig:
 
 
 @dataclass(frozen=True)
+class CorineConfig:
+    raster: Path
+    directory: Path
+    mapping_file: Path | None
+    encoding: str
+    resolution_arcseconds: float
+    year: int
+    citation: str
+
+
+@dataclass(frozen=True)
+class OsmConfig:
+    source: Path
+    directory: Path
+    mapping_file: Path | None
+    snapshot_date: str
+    citation: str
+
+
+@dataclass(frozen=True)
+class UrbanMorphologyConfig:
+    source: Path
+    snapshot_date: str
+    citation: str
+    level_height_m: float | None = None
+
+
+@dataclass(frozen=True)
 class CaseConfig:
     source: Path
     name: str
@@ -129,6 +157,10 @@ class CaseConfig:
     namelist_options: dict[str, dict[str, int | float | bool]]
     eta_levels: tuple[float, ...] | None
     case_directory: Path
+    land_cover: str = "default"
+    corine: CorineConfig | None = None
+    osm: OsmConfig | None = None
+    urban_morphology: UrbanMorphologyConfig | None = None
 
     @property
     def duration_seconds(self) -> int:
@@ -258,6 +290,48 @@ def load_config(path: str | Path) -> CaseConfig:
     wrf = _section(data, "wrf")
     output = _section(data, "output")
     base = source.parent
+    land_cover = str(geodata.get("land_cover", "default")).lower()
+    corine = None
+    osm = None
+    urban = None
+    if land_cover == "corine":
+        options = _section(geodata, "corine")
+        unknown = set(options) - {"raster", "directory", "mapping_file", "encoding", "resolution_arcseconds", "year", "citation"}
+        if unknown:
+            raise ConfigurationError(f"unsupported geodata.corine keys: {sorted(unknown)}")
+        corine = CorineConfig(
+            raster=_path(_required(options, "raster", "geodata.corine"), base),
+            directory=_path(options.get("directory", str(_path(geodata.get("directory", "data/WPS_GEOG"), base) / "CORINE")), base),
+            mapping_file=_path(options["mapping_file"], base) if "mapping_file" in options else None,
+            encoding=str(options.get("encoding", "clc-index")),
+            resolution_arcseconds=float(options.get("resolution_arcseconds", 3)),
+            year=int(_required(options, "year", "geodata.corine")),
+            citation=str(_required(options, "citation", "geodata.corine")).strip(),
+        )
+    if land_cover == "osm":
+        options = _section(geodata, "osm")
+        unknown = set(options) - {"source", "directory", "mapping_file", "snapshot_date", "citation"}
+        if unknown:
+            raise ConfigurationError(f"unsupported geodata.osm keys: {sorted(unknown)}")
+        osm = OsmConfig(
+            source=_path(_required(options, "source", "geodata.osm"), base),
+            directory=_path(options.get("directory", str(_path(geodata.get("directory", "data/WPS_GEOG"), base) / "OSM")), base),
+            mapping_file=_path(options["mapping_file"], base) if "mapping_file" in options else None,
+            snapshot_date=str(_required(options, "snapshot_date", "geodata.osm")),
+            citation=str(_required(options, "citation", "geodata.osm")).strip(),
+        )
+    options = data.get("urban_morphology", {})
+    if not isinstance(options,dict) or type(options.get("enabled",False)) is not bool:
+        raise ConfigurationError("urban_morphology must be a table with boolean enabled")
+    if options.get("enabled",False):
+        unknown = set(options)-{"enabled","source","snapshot_date","citation","level_height_m"}
+        if unknown:
+            raise ConfigurationError(f"unsupported urban_morphology keys: {sorted(unknown)}")
+        urban = UrbanMorphologyConfig(
+            source=_path(_required(options,"source","urban_morphology"),base),
+            snapshot_date=str(_required(options,"snapshot_date","urban_morphology")),
+            citation=str(_required(options,"citation","urban_morphology")).strip(),
+            level_height_m=float(options["level_height_m"]) if "level_height_m" in options else None)
     namelist_options = _namelist_options(data, wrf)
     restart = data.get("restart", {})
     if not isinstance(restart, dict):
@@ -310,6 +384,7 @@ def load_config(path: str | Path) -> CaseConfig:
         namelist_options=namelist_options,
         eta_levels=eta_levels,
         case_directory=_path(output.get("case_directory", f"cases/{case.get('name', 'case')}"), base),
+        land_cover=land_cover, corine=corine, osm=osm, urban_morphology=urban,
     )
     validate_config(config)
     return config
@@ -374,8 +449,42 @@ def validate_config(config: CaseConfig) -> None:
         raise ConfigurationError("version 0.2 supports era5.forcing_mode='reanalysis' only")
     if config.geography_profile not in {"low", "high"}:
         raise ConfigurationError("geodata.profile must be 'low' or 'high'")
+    if config.land_cover not in {"default", "corine", "osm"}:
+        raise ConfigurationError("geodata.land_cover must be 'default', 'corine' or 'osm'")
+    if config.corine is not None:
+        import math
+        if config.corine.encoding not in {"clc-index", "clc-code"}:
+            raise ConfigurationError("geodata.corine.encoding must be 'clc-index' (1–44) or 'clc-code' (111–523)")
+        if not math.isfinite(config.corine.resolution_arcseconds) or not 1 <= config.corine.resolution_arcseconds <= 30:
+            raise ConfigurationError("geodata.corine.resolution_arcseconds must be between 1 and 30")
+        if not 1990 <= config.corine.year <= 2100 or not config.corine.citation:
+            raise ConfigurationError("geodata.corine requires a reference year and nonempty source citation")
+    if config.osm is not None:
+        try:
+            datetime.strptime(config.osm.snapshot_date, "%Y-%m-%d")
+        except ValueError as error:
+            raise ConfigurationError("geodata.osm.snapshot_date must be YYYY-MM-DD") from error
+        if not config.osm.citation:
+            raise ConfigurationError("geodata.osm.citation must identify the source extract")
     if config.physics_profile != "demonstration":
         raise ConfigurationError("version 0.2 supports wrf.physics_profile='demonstration' only")
+    physics = config.namelist_options["physics"]
+    urban_option = physics["sf_urban_physics"]
+    if urban_option not in (0,1,2,3,4) or (urban_option and physics["sf_surface_physics"] not in (2,4)):
+        raise ConfigurationError("Urban physics requires option 1/2/3 with Noah (2) or Noah-MP (4), or custom TEB (4)")
+    if urban_option == 4 and (physics["sf_surface_physics"] not in (2,4) or physics["bl_pbl_physics"] not in (0,1,5) or physics["sf_sfclay_physics"] != 1):
+        raise ConfigurationError("Single-layer TEB supports Noah=2/Noah-MP=4, YSU=1/MYNN=5/native SGS=0 and revised-MM5=1")
+    if urban_option in (2,3) and physics["bl_pbl_physics"] not in (1,2,8):
+        raise ConfigurationError("BEP/BEM requires YSU (1), MYJ (2) or BouLac (8); research SGS coupling is not implemented")
+    if config.urban_morphology is not None:
+        import math
+        urban = config.urban_morphology
+        try:
+            datetime.strptime(urban.snapshot_date,"%Y-%m-%d")
+        except ValueError as error:
+            raise ConfigurationError("urban_morphology.snapshot_date must be YYYY-MM-DD") from error
+        if not urban.citation or (urban.level_height_m is not None and (not math.isfinite(urban.level_height_m) or urban.level_height_m <= 0)):
+            raise ConfigurationError("urban_morphology needs citation and a finite positive level_height_m if prescribed")
     if not config.pressure_levels:
         raise ConfigurationError("era5.pressure_levels cannot be empty")
     if len(config.pressure_levels) != len(set(config.pressure_levels)):
